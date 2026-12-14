@@ -150,6 +150,23 @@ dialog[open]{animation:dlg .35s var(--ease)}
 .dlg-close{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;background:var(--surface);display:grid;place-items:center;z-index:2}
 .dlg-close svg{width:16px;height:16px}
 
+
+/* reviews */
+.rev-head{margin-bottom:var(--s7)}
+.rev-head .label{display:block;margin-bottom:var(--s3)}
+.rev-grid{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--ink)}
+.rev-grid figure{padding:var(--s6) var(--s6) 0 0;display:flex;flex-direction:column;justify-content:space-between;gap:var(--s6)}
+.rev-grid figure + figure{padding-left:var(--s6);border-left:1px solid var(--line)}
+.rev-grid blockquote{font-family:var(--display);font-weight:500;font-size:24px;line-height:1.25;letter-spacing:-.015em}
+.rev-grid figcaption{font-size:var(--fs-sm)}
+.rev-grid figcaption b{display:block;font-weight:500}
+.rev-grid figcaption span{color:var(--stone-600)}
+@media (max-width:860px){
+  .rev-grid{grid-template-columns:1fr}
+  .rev-grid figure,.rev-grid figure + figure{padding:var(--s5) 0;border-left:0;border-bottom:1px solid var(--line)}
+  .rev-grid blockquote{font-size:21px}
+}
+
 /* services */
 .svc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(32px,6vw,96px);align-items:start}
 .svc-preview{position:sticky;top:104px;aspect-ratio:4/5}
