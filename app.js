@@ -2,6 +2,9 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  const SZ = { half: '(max-width: 860px) 100vw, 50vw', wide: '(max-width: 860px) 100vw, 60vw' };
+  const im = (n, sizes = SZ.half) => `src="img/${n}-800.avif" srcset="img/${n}-800.avif 800w, img/${n}-1600.avif 1600w" sizes="${sizes}"`;
+  const setIm = (el, n, sizes = SZ.half) => { el.sizes = sizes; el.srcset = `img/${n}-800.avif 800w, img/${n}-1600.avif 1600w`; el.src = `img/${n}-800.avif`; };
   const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
   /* nav */
@@ -92,7 +95,7 @@
   $('#features').innerHTML = ['alley', 'fire', 'oreilly'].map((id, i) => {
     const p = byId[id];
     return `<article class="feature rv${i % 2 ? ' flip' : ''}">
-      <div class="ph"><img src="img/${id === 'alley' ? p.imgs[1] : p.imgs[0]}.jpg" alt="${esc(p.title)}" loading="lazy"></div>
+      <div class="ph"><img ${im(id === 'alley' ? p.imgs[1] : p.imgs[0], SZ.wide)} alt="${esc(p.title)}" loading="lazy"></div>
       <div>
         <span class="label">${p.badge} · ${p.loc}</span>
         <h3 class="d3">${p.title}</h3>
@@ -105,7 +108,7 @@
   $('#minor').innerHTML = ['drive', 'brick', 'bww'].slice(0, 2).map(id => {
     const p = byId[id];
     return `<button class="rv" data-p="${p.id}">
-      <div class="ph"><img src="img/${p.imgs[0]}.jpg" alt="" loading="lazy"></div>
+      <div class="ph"><img ${im(p.imgs[0])} alt="" loading="lazy"></div>
       <span class="label">${p.badge} · ${p.loc}</span>
       <h3 class="h">${p.title}</h3>
       <p>${p.blurb}</p>
@@ -115,12 +118,12 @@
   const dlg = $('#dlg'), main = $('.main', dlg), thumbs = $('.thumbs', dlg);
   let opener = null;
   const show = (p, i) => {
-    main.src = `img/${p.imgs[i]}.jpg`; main.alt = `${p.title}, photo ${i + 1} of ${p.imgs.length}`;
+    setIm(main, p.imgs[i], SZ.wide); main.alt = `${p.title}, photo ${i + 1} of ${p.imgs.length}`;
     $$('button', thumbs).forEach((b, j) => b.setAttribute('aria-current', j === i));
   };
   const openProject = (id, btn) => {
     const p = byId[id]; opener = btn;
-    thumbs.innerHTML = p.imgs.map((im, j) => `<button aria-label="Photo ${j + 1}"><img src="img/${im}.jpg" alt=""></button>`).join('');
+    thumbs.innerHTML = p.imgs.map((x, j) => `<button aria-label="Photo ${j + 1}"><img src="img/${x}-800.avif" alt="" loading="lazy"></button>`).join('');
     $$('button', thumbs).forEach((b, j) => b.addEventListener('click', () => show(p, j)));
     thumbs.hidden = p.imgs.length < 2;
     $('.dlg-text', dlg).innerHTML = `<span class="label">${p.badge} · ${p.loc} · ${p.date}</span>
@@ -151,7 +154,7 @@
     ]]
   ];
   const prev = $('#svc-preview');
-  prev.innerHTML = services.flatMap(g => g[1]).map((s, i) => `<img src="img/${s[2]}.jpg" alt="" loading="lazy" class="${i ? '' : 'on'}">`).join('');
+  prev.innerHTML = services.flatMap(g => g[1]).map((s, i) => `<img ${im(s[2], '40vw')} alt="" loading="lazy" class="${i ? '' : 'on'}">`).join('');
   let n = 0;
   $('#svc-list').innerHTML = services.map(([g, items]) => `<div class="svc-group"><span class="label">${g}</span>${items.map(([t, d]) =>
     `<a class="svc-row" href="#contact" data-i="${n++}"><h3 class="h">${t}</h3><p>${d}</p>${arrow}</a>`).join('')}</div>`).join('');
@@ -174,7 +177,7 @@
   $('#cases').innerHTML = cases.map((c, i) => `<li><button aria-pressed="${!i}" data-c="${i}">${c[0]}${c[1] ? ' · ' + c[1] : ''}</button></li>`).join('');
   const setCase = i => {
     const c = cases[i];
-    $('.before', ba).src = `img/${c[3]}-before.jpg`; $('.after', ba).src = `img/${c[3]}-after.jpg`;
+    setIm($('.before', ba), c[3] + '-before', SZ.wide); setIm($('.after', ba), c[3] + '-after', SZ.wide);
     $('.before', ba).alt = `${c[0]}, before`; $('.after', ba).alt = `${c[0]}, after`;
     $('#case-title').textContent = c[0]; $('#case-text').textContent = c[2];
     range.value = 50; ba.style.setProperty('--pos', '50%');
@@ -202,6 +205,37 @@
   $$('input[required]', f).forEach(el => el.addEventListener('input', () => {
     if (el.value.trim()) { el.removeAttribute('aria-invalid'); $('#e-' + el.name).hidden = true; }
   }));
+
+  /* motion: headline word rise, image wipes, hero drift */
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $$('.hero h1').forEach(h => {
+    let k = 0;
+    const wrap = node => [...node.childNodes].forEach(n => {
+      if (n.nodeType === 3) {
+        const frag = document.createDocumentFragment();
+        n.textContent.split(/(\s+)/).forEach(t => {
+          if (!t) return;
+          if (/^\s+$/.test(t)) { frag.append(t); return; }
+          const w = document.createElement('span'); w.className = 'w';
+          const s = document.createElement('span'); s.textContent = t; s.style.transitionDelay = (k++ * 0.06) + 's';
+          w.append(s); frag.append(w);
+        });
+        n.replaceWith(frag);
+      } else wrap(n);
+    });
+    h.setAttribute('aria-label', h.textContent);
+    wrap(h); h.classList.add('split'); h.classList.remove('rv');
+    requestAnimationFrame(() => requestAnimationFrame(() => h.classList.add('in')));
+  });
+  $$('.feature .ph, .minor .ph, .hero-img .ph, .svc-preview').forEach(p => p.classList.add('wipe', 'rv'));
+  const heroImg = $('.hero-img .ph img');
+  if (heroImg && !reduce) {
+    let tick = false;
+    addEventListener('scroll', () => {
+      if (tick) return; tick = true;
+      requestAnimationFrame(() => { const y = Math.min(scrollY, 900); heroImg.style.transition = "transform .15s linear"; heroImg.style.transform = `translateY(${y * 0.06}px) scale(${1.04 + y * 0.00004})`; tick = false; });
+    }, { passive: true });
+  }
 
   /* reveal */
   const io = 'IntersectionObserver' in window && new IntersectionObserver(es => es.forEach(x => {

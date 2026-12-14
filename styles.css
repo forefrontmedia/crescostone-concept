@@ -14,7 +14,7 @@
   --max:1240px; --gut:clamp(20px,3.5vw,40px);
   --r-sm:2px; --r:6px;
   --ease:cubic-bezier(.2,.7,.2,1);
-  --grade:contrast(1.05) saturate(.88);
+  --grade:none; /* grade is baked into the photos */
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:80px}
@@ -274,6 +274,24 @@ footer{background:var(--ink);color:#B9B5AC;padding:clamp(64px,8vw,112px) 0 var(-
 .creds{font-size:var(--fs-sm);margin-top:var(--s5)}
 
 .callbar{display:none}
+
+
+/* motion */
+.wipe{clip-path:inset(100% 0 0 0);transition:clip-path 1.1s cubic-bezier(.7,0,.2,1)}
+.wipe img{transform:scale(1.12);transition:transform 1.6s cubic-bezier(.2,.7,.2,1),opacity .45s}
+.wipe.in{clip-path:inset(0 0 0 0)}
+.wipe.in img{transform:scale(1)}
+.feature:hover .wipe.in img,.minor button:hover .wipe.in img{transform:scale(1.03)}
+.split .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.06em;margin-bottom:-.06em}
+.split .w > span{display:inline-block;transform:translateY(105%);transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+.split.in .w > span{transform:none}
+.principles .rv:nth-child(2),.rev-grid .rv:nth-child(2),.areas .rv:nth-child(2){transition-delay:.08s}
+.principles .rv:nth-child(3),.rev-grid .rv:nth-child(3),.areas .rv:nth-child(3){transition-delay:.16s}
+.areas .rv:nth-child(4){transition-delay:.24s}.areas .rv:nth-child(5){transition-delay:.32s}
+@media (prefers-reduced-motion:reduce){
+  .wipe{clip-path:none}.wipe img{transform:none}
+  .split .w > span{transform:none}
+}
 
 /* reveal */
 .rv{opacity:0;transform:translateY(16px);transition:opacity .6s var(--ease),transform .6s var(--ease)}
