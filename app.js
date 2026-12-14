@@ -1,19 +1,23 @@
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  const arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
-  /* ---------- mobile menu ---------- */
-  const mb = $('.menu-btn');
-  mb.addEventListener('click', () => {
-    const open = document.body.classList.toggle('menu-open');
-    mb.setAttribute('aria-expanded', open);
-  });
-  $$('.nav a').forEach(a => a.addEventListener('click', () => {
-    document.body.classList.remove('menu-open'); mb.setAttribute('aria-expanded', false);
-  }));
+  /* nav */
+  const nav = $('#nav'), menu = $('.menu');
+  const onScroll = () => {
+    nav.classList.toggle('scrolled', scrollY > 8);
+    $('#callbar').classList.toggle('show', scrollY > 600 && !nearContact());
+  };
+  const nearContact = () => $('#contact').getBoundingClientRect().top < innerHeight;
+  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  const setMenu = open => { nav.classList.toggle('open', open); menu.setAttribute('aria-expanded', open); document.body.style.overflow = open ? 'hidden' : ''; };
+  menu.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
+  $$('#nav-links a').forEach(a => a.addEventListener('click', () => setMenu(false)));
+  addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { setMenu(false); menu.focus(); } });
 
-  /* ---------- projects ---------- */
+  /* projects */
   const projects = [
     {
       id: 'alley', badge: 'Decorative · Commercial', title: 'Historic Downtown Knoxville Stamped Alleyway',
@@ -83,159 +87,125 @@
     }
   ];
 
-  const list = $('#projList');
-  list.innerHTML = projects.map((p, i) => `
-    <button class="proj rv ${['', 'd1', 'd2'][i % 3]}" data-p="${p.id}">
-      <div class="ph"><img src="img/${p.imgs[0]}.jpg" alt="${p.title}" loading="lazy"><span class="badge">${p.badge}</span></div>
-      <div class="body">
-        <div class="meta mono"><span>${p.loc}</span><span>${p.date}</span></div>
-        <h3>${p.title}</h3>
+  const byId = Object.fromEntries(projects.map(p => [p.id, p]));
+  const specs = sp => `<dl class="specs">${sp.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+  $('#features').innerHTML = ['alley', 'fire', 'oreilly'].map((id, i) => {
+    const p = byId[id];
+    return `<article class="feature rv${i % 2 ? ' flip' : ''}">
+      <div class="ph"><img src="img/${id === 'alley' ? p.imgs[1] : p.imgs[0]}.jpg" alt="${esc(p.title)}" loading="lazy"></div>
+      <div>
+        <span class="label">${p.badge} · ${p.loc}</span>
+        <h3 class="d3">${p.title}</h3>
         <p>${p.blurb}</p>
-        <span class="more">View project ${arrow}</span>
+        ${specs(p.spec.slice(0, 3))}
+        <button class="more" data-p="${p.id}">View project ${arrow}</button>
       </div>
-    </button>`).join('');
-
-  const dlg = $('#pd');
-  const openProject = id => {
-    const p = projects.find(x => x.id === id);
-    $('#pdMeta').textContent = `${p.badge} · ${p.loc}`;
-    $('#pdTitle').textContent = p.title;
-    $('#pdBody').innerHTML = p.body.map(t => `<p>${t}</p>`).join('');
-    $('#pdSpec').innerHTML = p.spec.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
-    const main = $('#pdMain');
-    const setMain = (src, btn) => {
-      main.src = `img/${src}.jpg`; main.alt = p.title;
-      $$('#pdThumbs button').forEach(b => b.classList.toggle('on', b === btn));
-    };
-    $('#pdThumbs').innerHTML = p.imgs.map(s => `<button aria-label="Show photo"><img src="img/${s}.jpg" alt=""></button>`).join('');
-    $$('#pdThumbs button').forEach((b, i) => b.addEventListener('click', () => setMain(p.imgs[i], b)));
-    setMain(p.imgs[0], $('#pdThumbs button'));
-    dlg.showModal();
-  };
-  list.addEventListener('click', e => { const b = e.target.closest('.proj'); if (b) openProject(b.dataset.p); });
-  dlg.addEventListener('click', e => {
-    if (e.target === dlg || e.target.closest('[data-close]')) dlg.close();
-  });
-
-  /* ---------- before / after ---------- */
-  const ba = $('#ba'), baIn = $('#ba input');
-  const setPos = v => ba.style.setProperty('--pos', v + '%');
-  baIn.addEventListener('input', () => setPos(baIn.value));
-  $$('.ba-tab').forEach(t => t.addEventListener('click', () => {
-    $$('.ba-tab').forEach(x => { x.classList.toggle('on', x === t); x.setAttribute('aria-selected', x === t); });
-    $('#baBefore').src = t.dataset.b; $('#baAfter').src = t.dataset.a;
-    baIn.value = 50; setPos(50);
-  }));
-  // gentle hint animation once visible
-  let hinted = false;
-  const hint = () => {
-    if (hinted || matchMedia('(prefers-reduced-motion: reduce)').matches) return; hinted = true;
-    const seq = [50, 28, 72, 50]; let i = 0;
-    const step = () => {
-      if (i >= seq.length - 1) return;
-      const from = seq[i], to = seq[i + 1], t0 = performance.now();
-      const tick = now => {
-        const k = Math.min(1, (now - t0) / 700), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-        const v = from + (to - from) * e; setPos(v); baIn.value = v;
-        if (k < 1) requestAnimationFrame(tick); else { i++; step(); }
-      };
-      requestAnimationFrame(tick);
-    };
-    step();
-  };
-
-  /* ---------- finishes ---------- */
-  const finishes = [
-    ['swatch-slate', 'Gray slate', "Slate texture with a matte sealer. It's understated, slip-conscious, and good for pool decks and patios."],
-    ['swatch-redstone', 'Red stone', 'A red stone stamp with a medium-gloss sealer for warm, rich color.'],
-    ['swatch-graystone', 'Gray-black stone', 'Cut-stone pattern with dark release. Its irregular joints help minor cracks blend in.'],
-    ['swatch-brick', 'Brick stamp', 'A red-brown brick pattern that works for borders, walkways and historic settings.'],
-    ['swatch-wood', 'Wood plank', 'A wood-grain stamp that looks like a deck without the rot or splinters.'],
-    ['swatch-brownblack', 'Brown-black stamp', 'Layered brown and black tones with strong contrast. A statement finish.'],
-    ['swatch-aggregate', 'Exposed aggregate', 'A pebble finish with a lot of texture and grip that holds up to heavy use.'],
-    ['deco-closeup', 'Custom stain', 'Hand-applied stain with color variation, sealed to a high gloss.']
-  ];
-  const sw = $('#swatches'), fImg = $('#finImg');
-  sw.innerHTML = finishes.map((f, i) => `<button class="sw${i ? '' : ' on'}" data-i="${i}" aria-label="${f[1]}"><img src="img/${f[0]}.jpg" alt="" loading="lazy"><span>${f[1]}</span></button>`).join('');
-  sw.addEventListener('click', e => {
-    const b = e.target.closest('.sw'); if (!b) return;
-    const f = finishes[b.dataset.i];
-    $$('.sw').forEach(x => x.classList.toggle('on', x === b));
-    fImg.style.opacity = 0;
-    setTimeout(() => { fImg.src = `img/${f[0]}.jpg`; $('#finName').textContent = f[1]; $('#finDesc').textContent = f[2]; fImg.onload = () => fImg.style.opacity = 1; }, 220);
-  });
-
-  /* ---------- map ---------- */
-  const towns = [
-    ['Knoxville', -83.92, 35.96, 1, 1], ['Oak Ridge', -84.27, 36.01], ['Maryville', -83.97, 35.76], ['Farragut', -84.15, 35.88],
-    ['Louisville', -84.04, 35.82], ['Sevierville', -83.56, 35.87, 1], ['Gatlinburg', -83.51, 35.71], ['Seymour', -83.72, 35.89],
-    ['Kodak', -83.62, 35.97], ['Strawberry Plains', -83.68, 36.05, 0, 1], ['Jefferson City', -83.49, 36.12, 1], ['Dandridge', -83.41, 36.02],
-    ['Morristown', -83.29, 36.21, 1], ['Rutledge', -83.51, 36.28], ['Newport', -83.19, 35.97, 1]
-  ];
-  const X = lon => 30 + (lon + 84.35) / 1.25 * 540, Y = lat => 30 + (36.32 - lat) / 0.66 * 360;
-  const left = new Set(['Oak Ridge', 'Farragut', 'Louisville', 'Maryville', 'Kodak', 'Dandridge']);
-  $('#pins').innerHTML = towns.map(([n, lo, la, major, office]) => {
-    const x = X(lo).toFixed(1), y = Y(la).toFixed(1), anchor = left.has(n) ? 'end' : 'start', dx = left.has(n) ? -11 : 11;
-    return `<g class="pin${major ? ' major' : ''}${office ? ' office' : ''}" data-town="${n}"><circle class="pulse" cx="${x}" cy="${y}" r="6"/><circle class="c" cx="${x}" cy="${y}" r="${major ? 6 : 4}"/><text x="${+x + dx}" y="${+y + 4}" text-anchor="${anchor}">${n}</text></g>`;
+    </article>`;
   }).join('');
-  const hot = n => {
-    $$('.pin').forEach(p => p.classList.toggle('hot', p.dataset.town === n));
-    $$('.town').forEach(t => t.classList.toggle('hot', t.dataset.town === n));
-  };
-  $$('.town').forEach(t => { t.addEventListener('mouseenter', () => hot(t.dataset.town)); t.addEventListener('mouseleave', () => hot(null)); });
-  $$('.pin').forEach(p => { p.addEventListener('mouseenter', () => hot(p.dataset.town)); p.addEventListener('mouseleave', () => hot(null)); });
+  $('#minor').innerHTML = ['drive', 'brick', 'bww'].slice(0, 2).map(id => {
+    const p = byId[id];
+    return `<button class="rv" data-p="${p.id}">
+      <div class="ph"><img src="img/${p.imgs[0]}.jpg" alt="" loading="lazy"></div>
+      <span class="label">${p.badge} · ${p.loc}</span>
+      <h3 class="h">${p.title}</h3>
+      <p>${p.blurb}</p>
+    </button>`;
+  }).join('');
 
-  /* ---------- estimate form ---------- */
-  const svcSets = {
-    Residential: ['Driveway', 'Patio / outdoor living', 'Walkways & steps', 'Pool deck', 'Fire pit / seating', 'Stamped / decorative', 'Foundation / slab', 'Retaining wall', 'Masonry', 'Drainage', 'Repair'],
-    Commercial: ['Foundations', 'Parking lot', 'Curbs & sidewalks', 'ADA ramps', 'Retaining walls', 'Loading docks', 'Trenches / pits', 'Flumes & culverts', 'Structural repair']
+  const dlg = $('#dlg'), main = $('.main', dlg), thumbs = $('.thumbs', dlg);
+  let opener = null;
+  const show = (p, i) => {
+    main.src = `img/${p.imgs[i]}.jpg`; main.alt = `${p.title}, photo ${i + 1} of ${p.imgs.length}`;
+    $$('button', thumbs).forEach((b, j) => b.setAttribute('aria-current', j === i));
   };
-  let ptype = 'Residential'; const picked = new Set();
-  const renderChips = () => {
-    $('#chips').innerHTML = svcSets[ptype].map(s => `<button type="button" class="chip${picked.has(s) ? ' on' : ''}">${s}</button>`).join('');
+  const openProject = (id, btn) => {
+    const p = byId[id]; opener = btn;
+    thumbs.innerHTML = p.imgs.map((im, j) => `<button aria-label="Photo ${j + 1}"><img src="img/${im}.jpg" alt=""></button>`).join('');
+    $$('button', thumbs).forEach((b, j) => b.addEventListener('click', () => show(p, j)));
+    thumbs.hidden = p.imgs.length < 2;
+    $('.dlg-text', dlg).innerHTML = `<span class="label">${p.badge} · ${p.loc} · ${p.date}</span>
+      <h3 class="d3" id="dlg-title">${p.title}</h3>${p.body.map(t => `<p>${t}</p>`).join('')}${specs(p.spec)}
+      <a class="btn btn-primary" href="#contact">Start a similar project ${arrow}</a>`;
+    show(p, 0); dlg.showModal(); $('.dlg-text', dlg).scrollTop = 0;
   };
-  renderChips();
-  $('#chips').addEventListener('click', e => {
-    const c = e.target.closest('.chip'); if (!c) return;
-    picked.has(c.textContent) ? picked.delete(c.textContent) : picked.add(c.textContent);
-    c.classList.toggle('on');
-  });
-  $$('.seg button').forEach(b => b.addEventListener('click', () => {
-    ptype = b.dataset.type; picked.clear();
-    $$('.seg button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
-    renderChips();
-  }));
-  // service cards preselect a chip
-  $$('.svc[data-svc]').forEach(a => a.addEventListener('click', () => {
-    const map = { 'Decorative concrete': 'Stamped / decorative', 'Architectural concrete': 'Fire pit / seating', 'Driveways': 'Driveway', 'Masonry': 'Masonry', 'Residential concrete': 'Drainage' };
-    if (a.dataset.svc === 'Commercial concrete') { $('.seg [data-type="Commercial"]').click(); return; }
-    if (map[a.dataset.svc]) { if (ptype !== 'Residential') $('.seg [data-type="Residential"]').click(); picked.add(map[a.dataset.svc]); renderChips(); }
-  }));
-  $('#estForm').addEventListener('submit', e => {
+  $$('[data-p]').forEach(b => b.addEventListener('click', () => openProject(b.dataset.p, b)));
+  $('.dlg-close').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => opener && opener.focus());
+  $('.dlg-text', dlg).addEventListener('click', e => { if (e.target.closest('a[href="#contact"]')) dlg.close(); });
+
+  /* services */
+  const services = [
+    ['Residential', [
+      ['Driveways', 'Broom finish or decorative, poured on a compacted stone base with proper slope.', 'sp-drive1'],
+      ['Patios & walkways', 'Outdoor living space, steps and paths, graded so water runs away from the house.', 'patio-after'],
+      ['Stamped & decorative', 'Ashlar stone, brick, slate and wood patterns, integral color and antiquing.', 'ashlar-walk'],
+      ['Pool decks', 'New decks and restoration of failing older pools other contractors pass on.', 'pooldeck-jc'],
+      ['Masonry & walls', 'Brick, block and retaining walls, including matching or salvaging original brick.', 'brick-after']
+    ]],
+    ['Commercial', [
+      ['Parking lots & curbs', 'Reinforced lots, curbs and flumes, phased or poured at night to keep you open.', 'oreilly-2026'],
+      ['Foundations & slabs', 'Footings, slabs, anchor bolts and vapor barriers built to the drawings.', 'foundation'],
+      ['Sidewalks & ADA ramps', 'Code-compliant ramps with truncated domes for municipalities and businesses.', 'ada-knox'],
+      ['Turnkey buildings', 'Site prep through CMU masonry, as on the Centerview fire station.', 'fire-complete']
+    ]]
+  ];
+  const prev = $('#svc-preview');
+  prev.innerHTML = services.flatMap(g => g[1]).map((s, i) => `<img src="img/${s[2]}.jpg" alt="" loading="lazy" class="${i ? '' : 'on'}">`).join('');
+  let n = 0;
+  $('#svc-list').innerHTML = services.map(([g, items]) => `<div class="svc-group"><span class="label">${g}</span>${items.map(([t, d]) =>
+    `<a class="svc-row" href="#contact" data-i="${n++}"><h3 class="h">${t}</h3><p>${d}</p>${arrow}</a>`).join('')}</div>`).join('');
+  const pick = i => {
+    $$('img', prev).forEach((im, j) => im.classList.toggle('on', j === i));
+    $$('.svc-row').forEach((r, j) => r.classList.toggle('on', j === i));
+  };
+  $$('.svc-row').forEach(r => ['mouseenter', 'focus'].forEach(ev => r.addEventListener(ev, () => pick(+r.dataset.i))));
+  pick(0);
+
+  /* before / after */
+  const cases = [
+    ['Retaining wall rebuild', 'Fountain City', 'A cracked block wall rebuilt to hold back the hillside, with drainage behind it so it is not fighting water pressure.', 'wall'],
+    ['Structural brick wall', 'Morristown', "A collapsing carport wall rebuilt with the home's salvaged original brick, which is no longer made.", 'brick'],
+    ['1960s pool deck', 'Maryville', 'A failing decades-old pool deck restored. Most contractors turn these jobs down.', 'pool'],
+    ['Patio drainage correction', '', 'Re-sloped so water sheds away from the house instead of into it.', 'patio']
+  ];
+  const ba = $('#ba'), range = $('input', ba);
+  range.addEventListener('input', () => ba.style.setProperty('--pos', range.value + '%'));
+  $('#cases').innerHTML = cases.map((c, i) => `<li><button aria-pressed="${!i}" data-c="${i}">${c[0]}${c[1] ? ' · ' + c[1] : ''}</button></li>`).join('');
+  const setCase = i => {
+    const c = cases[i];
+    $('.before', ba).src = `img/${c[3]}-before.jpg`; $('.after', ba).src = `img/${c[3]}-after.jpg`;
+    $('.before', ba).alt = `${c[0]}, before`; $('.after', ba).alt = `${c[0]}, after`;
+    $('#case-title').textContent = c[0]; $('#case-text').textContent = c[2];
+    range.value = 50; ba.style.setProperty('--pos', '50%');
+    $$('#cases button').forEach((b, j) => b.setAttribute('aria-pressed', j === i));
+  };
+  $$('#cases button').forEach(b => b.addEventListener('click', () => setCase(+b.dataset.c)));
+  setCase(0);
+
+  /* form */
+  const f = $('#est');
+  f.addEventListener('submit', e => {
     e.preventDefault();
-    const f = e.target, d = Object.fromEntries(new FormData(f));
-    if (!d.name || !d.email) { (d.name ? f.email : f.name).focus(); f.reportValidity(); return; }
-    const body = `Name: ${d.name}\nPhone: ${d.phone || '-'}\nEmail: ${d.email}\nTown: ${d.town || '-'}\nProperty: ${ptype}\nServices: ${[...picked].join(', ') || '-'}\n\n${d.msg || ''}`;
-    location.href = `mailto:office@crescostone.com?subject=${encodeURIComponent('Estimate request: ' + ptype + (d.town ? ' – ' + d.town : ''))}&body=${encodeURIComponent(body)}`;
+    let first = null;
+    ['name', 'phone'].forEach(k => {
+      const el = f.elements[k], bad = !el.value.trim();
+      el.setAttribute('aria-invalid', bad); $('#e-' + k).hidden = !bad;
+      if (bad && !first) first = el;
+    });
+    if (first) return first.focus();
+    const types = $$('input[name=type]:checked', f).map(c => c.value).join(', ') || 'Not specified';
+    const body = `Name: ${f.elements.name.value}\nPhone: ${f.elements.phone.value}\nTown: ${f.elements.town.value}\nProject: ${types}\n\n${f.elements.msg.value}`;
+    location.href = `mailto:office@crescostone.com?subject=${encodeURIComponent('Estimate request: ' + types)}&body=${encodeURIComponent(body)}`;
     f.classList.add('sent');
   });
+  $$('input[required]', f).forEach(el => el.addEventListener('input', () => {
+    if (el.value.trim()) { el.removeAttribute('aria-invalid'); $('#e-' + el.name).hidden = true; }
+  }));
 
-  /* ---------- reveal & triggers ---------- */
-  const io = new IntersectionObserver(es => es.forEach(en => {
-    if (!en.isIntersecting) return;
-    en.target.classList.add('in');
-    if (en.target === ba) hint();
-    io.unobserve(en.target);
-  }), { threshold: .18, rootMargin: '0px 0px -40px 0px' });
-  $$('.rv, #xsec, #steps, #tl').forEach(el => io.observe(el));
-
-  /* ---------- mobile call bar ---------- */
-  const cb = $('#callbar'), est = $('#estimate');
-  const onScroll = () => {
-    const r = est.getBoundingClientRect();
-    cb.classList.toggle('show', scrollY > 600 && !(r.top < innerHeight && r.bottom > 0));
-  };
-  addEventListener('scroll', onScroll, { passive: true }); onScroll();
-
-  $('#yr').textContent = new Date().getFullYear();
+  /* reveal */
+  const io = 'IntersectionObserver' in window && new IntersectionObserver(es => es.forEach(x => {
+    if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); }
+  }), { rootMargin: '0px 0px -8% 0px' });
+  $$('.rv').forEach(el => io ? io.observe(el) : el.classList.add('in'));
 })();
